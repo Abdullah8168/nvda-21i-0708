@@ -1,0 +1,16 @@
+{
+  "roll_no": "21i-0708",
+  "repo_url": "https://github.com/Abdullah8168/nvda-21i-0708",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "docker compose exec app make test",
+  "train_command": "docker compose exec app make train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml",
+  "challenge_path": "challenge.md",
+  "decisions_path": "DECISIONS.md",
+  "image": "ghcr.io/abdullah8168/nvda-21i-0708",
+  "runtime_evidence_volume": "named volume 'evidence' mounted at /evidence (docker compose cp app:/evidence ./evidence-live)"
+}

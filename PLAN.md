@@ -79,4 +79,17 @@ channel and gets the URL privately; redacted delivery proof goes in `evidence/sl
 | Secret leakage | `.env` git-ignored; tokens never logged; webhook via file |
 
 ## Evolution
-* (to be appended as the work progresses)
+* **Step 2:** DVC remote packaged inside the repo (`dvc_store/`) plus `scripts/restore_data.py`, so CI, the Docker
+  build and the instructor get the data without DVC credentials.
+* **Step 3:** walk-forward comparison picked logistic regression with C = 0.01 (only model beating the baseline);
+  gradient boosting kept only as a comparison and as a failing candidate for the rejection test.
+* **Step 4:** drift reference changed from "rows after trained_through" to "last 250 training rows outside the
+  current 40-row window", so drift stays measurable right after a retrain; 5-event retrain cooldown added.
+* **Step 7:** MLflow host port moved to 5050 (5000 occupied on the development machine); a leakage-safe fallback
+  model was added after the mock replay showed MODEL_UNAVAILABLE for dates before the bundled model's cutoff.
+  Slack workspace creation was blocked by Slack's rate limit; delivery was completed in the class workspace
+  `MLOPS_ACTIVITY`, channel `#nvda-21i-0708-alerts`.
+* **Step 9:** inspection of the Docker replay evidence found an abstention reporting a model trained after
+  `as_of`; fixed with a regression test. Demo volumes were wiped and the mock demo moved to a separate Compose
+  project so synthetic models never reach a live replay.
+* Kubernetes bonus not attempted (time budget).
