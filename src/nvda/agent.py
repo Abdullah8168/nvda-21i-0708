@@ -369,9 +369,9 @@ class Agent:
         if as_of_ok:
             p, reason, used = self.tool_predict(hist, as_of)
         else:
-            p, reason, used = None, "INVALID_DATA", None
-        payload = self.build_payload(sess, p, reason, data_sha, drift["detected"], meta=used,
-                                     use_serving=reason != "MODEL_UNAVAILABLE")
+            # abstaining: still report only a model whose training cutoff is before as_of (contract)
+            p, reason, used = None, "INVALID_DATA", self._model_for(as_of)[1]
+        payload = self.build_payload(sess, p, reason, data_sha, drift["detected"], meta=used, use_serving=False)
         if payload["status"] == "PREDICTED":
             self.log_event("PREDICT", "OK", eid, {"probability_up": p, "direction": payload["direction"],
                                                   "model_version": payload["model_version"],

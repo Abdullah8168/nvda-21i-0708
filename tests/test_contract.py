@@ -70,6 +70,19 @@ def test_model_trained_after_as_of_falls_back_to_earlier_promoted_model(tmp_path
     assert p["trained_through"] < p["as_of"]
 
 
+def test_abstention_never_reports_model_trained_after_as_of(tmp_path, v1_csv, dev_df):
+    """Regression: an INVALID_DATA abstention used to report the serving model even when its
+    trained_through was after as_of (found in the Docker replay demo, evt-0002)."""
+    from nvda.model import train_candidate
+    agent, tc = make_agent(tmp_path, v1_csv, malformed={1})
+    train_candidate(dev_df, agent.registry, trigger="t", data_sha256="x")   # serving: through 2018-02-06
+    agent._refresh_model()
+    tc.post("/mock/advance")
+    p = agent.process_event(agent.client.get_session())
+    assert p["status"] == "ABSTAINED" and p["reason_code"] == "INVALID_DATA"
+    assert p["trained_through"] is None or p["trained_through"] < p["as_of"]
+
+
 def test_offline_needs_no_credentials_and_replay_requires_them():
     s = load_settings({"ROLL_NO": "0123", "DATA_MODE": "offline"})
     assert s.roll_no == "0123" and not s.replay           # leading zero preserved
