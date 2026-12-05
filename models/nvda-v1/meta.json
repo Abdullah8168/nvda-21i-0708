@@ -1,0 +1,96 @@
+{
+  "version": "nvda-v1",
+  "path": "nvda-v1/model.joblib",
+  "model_sha256": "77b80d6bbacf692104be423696e2a124c5d9d4cafa7e92e3d1167d9633bb15c6",
+  "model_kind": "logreg",
+  "params": {
+    "C": 0.01
+  },
+  "features": [
+    "r1",
+    "r2",
+    "r5",
+    "r10",
+    "gap",
+    "vol5",
+    "vol20",
+    "vol_ratio",
+    "range",
+    "ma10",
+    "ma20",
+    "ma50",
+    "vz20",
+    "dv"
+  ],
+  "trained_through": "2017-02-06",
+  "train_rows": 957,
+  "trained_at": "2026-12-05T06:00:01Z",
+  "data_sha256": "caf7b14a6b452542791968866b3df28db4b16e582e29d2b844c8854b5a45afd8",
+  "data_version": "dvc-md5:41d3fbba2def36ad6d636518432a9d82",
+  "trigger": "initial_training_dvc_v1",
+  "holdout": {
+    "candidate": {
+      "brier": 0.24960818637096308,
+      "log_loss": 0.6989913756504307,
+      "accuracy": 0.5416666666666666,
+      "coverage": 1.0,
+      "n": 120,
+      "up_rate": 0.55,
+      "mean_prob": 0.5700077359822528,
+      "balanced_accuracy": 0.4941077441077441
+    },
+    "baseline": {
+      "brier": 0.255650462962963,
+      "log_loss": 0.7048259808000907,
+      "accuracy": 0.5,
+      "coverage": 1.0,
+      "n": 120,
+      "up_rate": 0.55,
+      "mean_prob": 0.5606944444444444,
+      "balanced_accuracy": 0.46969696969696967
+    },
+    "incumbent": null
+  },
+  "incumbent_version": null,
+  "decision": "PROMOTED",
+  "walk_forward": {
+    "model": {
+      "brier": 0.2540736509292169,
+      "log_loss": 0.7032628446386746,
+      "accuracy": 0.5010940919037199,
+      "coverage": 1.0,
+      "n": 457,
+      "up_rate": 0.5579868708971554,
+      "mean_prob": 0.5319987171490835,
+      "balanced_accuracy": 0.4850320326150262
+    },
+    "baseline": {
+      "brier": 0.25047775346462436,
+      "log_loss": 0.6943237797506896,
+      "accuracy": 0.5273522975929978,
+      "coverage": 1.0,
+      "n": 457,
+      "up_rate": 0.5579868708971554,
+      "mean_prob": 0.5567469000729394,
+      "balanced_accuracy": 0.4972432537371384
+    }
+  },
+  "walk_forward_skill": -0.01435615504712029,
+  "mlflow_run_id": "3870b4df7b7346cf9a0e5123271927fc",
+  "gate": {
+    "passed": true,
+    "checks": {
+      "probs_finite_in_range": true,
+      "beats_baseline": true,
+      "not_worse_than_incumbent": true
+    },
+    "criteria": {
+      "max_brier_vs_baseline": 0.005,
+      "max_brier_vs_incumbent": 0.005,
+      "holdout_rows": 120
+    },
+    "candidate_brier": 0.24960818637096308,
+    "baseline_brier": 0.255650462962963,
+    "incumbent_brier": null
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "dataset": "data/nvda.csv",
+  "method": "expanding walk-forward, 5 folds, min_train=500",
+  "results": [
+    {
+      "kind": "logreg",
+      "params": {
+        "C": 0.01
+      },
+      "brier": 0.24804594871017113,
+      "baseline_brier": 0.25094891082902365,
+      "skill": 0.011567940698616441,
+      "log_loss": 0.6903352363081355,
+      "accuracy": 0.5458392101551481,
+      "balanced_accuracy": 0.5110691580340143,
+      "test_rows": 709,
+      "test_from": "2015-04-16"
+    },
+    {
+      "kind": "logreg",
+      "params": {
+        "C": 0.05
+      },
+      "brier": 0.25084907491987496,
+      "baseline_brier": 0.25094891082902365,
+      "skill": 0.0003978336021418505,
+      "log_loss": 0.6972466193364869,
+      "accuracy": 0.5416078984485191,
+      "balanced_accuracy": 0.5139776357827476,
+      "test_rows": 709,
+      "test_from": "2015-04-16"
+    },
+    {
+      "kind": "logreg",
+      "params": {
+        "C": 1.0
+      },
+      "brier": 0.25463968421517696,
+      "baseline_brier": 0.25094891082902365,
+      "skill": -0.014707269993564198,
+      "log_loss": 0.7065328008137634,
+      "accuracy": 0.5401974612129761,
+      "balanced_accuracy": 0.5177372769225804,
+      "test_rows": 709,
+      "test_from": "2015-04-16"
+    },
+    {
+      "kind": "hgb",
+      "params": {},
+      "brier": 0.25408427900393715,
+      "baseline_brier": 0.25094891082902365,
+      "skill": -0.012494049743255076,
+      "log_loss": 0.7025192244617917,
+      "accuracy": 0.535966149506347,
+      "balanced_accuracy": 0.5159583050956853,
+      "test_rows": 709,
+      "test_from": "2015-04-16"
+    },
+    {
+      "kind": "hgb",
+      "params": {
+        "max_depth": 3,
+        "max_iter": 300
+      },
+      "brier": 0.2706019142827544,
+      "baseline_brier": 0.25094891082902365,
+      "skill": -0.0783147589236628,
+      "log_loss": 0.7425236929127598,
+      "accuracy": 0.5246826516220028,
+      "balanced_accuracy": 0.5092054732629813,
+      "test_rows": 709,
+      "test_from": "2015-04-16"
+    }
+  ]
+}
