@@ -29,6 +29,7 @@ It is a simulated research service, **not** investment advice and not a trading 
 14. [Instructor verification checklist](#14-instructor-verification-checklist)
 15. [Repository layout](#15-repository-layout)
 16. [Limitations](#16-limitations)
+17. [Cloud deployment (AWS)](#17-cloud-deployment-aws)
 
 ---
 
@@ -490,3 +491,68 @@ evidence/                                     manifests, MLflow exports, replay 
   A dropped older row means some features span a two-day gap until the next corrected snapshot.
 * **Operational.** A single app instance; state is on local Docker volumes. MLflow uses SQLite. If MLflow is down,
   training still completes and the run id is recorded as `null`.
+
+---
+
+## 17. Cloud deployment (AWS)
+
+The service is also deployed on AWS so it can be reached at any time, 24/7:
+
+| What | Public URL | Access |
+|---|---|---|
+| **Control panel** | **http://13.61.137.67:8000/** | open (read-only) |
+| REST API / interactive docs | http://13.61.137.67:8000/docs | open |
+| Grafana dashboard | http://13.61.137.67:3000/d/nvda-ops | open as viewer; admin password provided privately |
+| MLflow | http://13.61.137.67:5050 | username + password (provided privately) |
+| Prometheus | http://13.61.137.67:9090 | username + password (provided privately) |
+| Alertmanager | http://13.61.137.67:9093 | username + password (provided privately) |
+
+**Infrastructure**
+
+| Item | Value |
+|---|---|
+| Region | `eu-north-1` (Stockholm) |
+| Server | EC2 `m7i-flex.large` (2 vCPU, 8 GB RAM) + 2 GB swap, Ubuntu 24.04, 30 GB gp3 disk |
+| Address | Elastic IP `13.61.137.67` (stays the same across reboots) |
+| Firewall | security group `nvda-21i-0708-sg`: ports 8000, 3000, 5050, 9090, 9093 open; SSH (22) only from the owner's IP addresses |
+| Software | Docker Engine + Compose; the same stack as locally, started with `docker compose -f compose.yaml -f compose.cloud.yaml up --build -d` in `/opt/nvda` |
+| Restart behaviour | Docker starts on boot and every service has `restart: unless-stopped`, so the stack comes back by itself after a reboot |
+
+**How it was deployed (reproducible)**
+
+1. Create a key pair and the security group above; launch the instance with
+   [`deploy/server_bootstrap.sh`](deploy/server_bootstrap.sh) as user-data. That script adds swap, installs Docker and
+   clones this repository to `/opt/nvda`.
+2. Copy the private `.env` to `/opt/nvda/.env` over SSH (`chmod 600`). On top of the normal keys it holds
+   `GRAFANA_ADMIN_PASSWORD`, `BASIC_AUTH_USER` and `BASIC_AUTH_HASH` (a bcrypt hash made with
+   `caddy hash-password`). It never goes into Git.
+3. Start the stack with the cloud overlay [`compose.cloud.yaml`](compose.cloud.yaml). The overlay removes the direct
+   ports of MLflow, Prometheus and Alertmanager and puts them behind a small Caddy gateway
+   ([`deploy/Caddyfile`](deploy/Caddyfile)) that asks for a username and password on the same port numbers.
+
+**Verified on the server:** all services up, `/ready` 200, control panel and docs 200, Grafana dashboard visible to
+anonymous viewers, protected tools return 401 without credentials and 200 with them, Prometheus scraping
+`nvda-app` (up), `make test` → 55 passed, `make train` → MLflow run logged and gate decision recorded, Slack test alert
+delivered (Alertmanager: 1 sent, 0 failed).
+
+**Operations**
+
+```bash
+ssh -i ~/.ssh/nvda-21i-0708-key.pem ubuntu@13.61.137.67
+cd /opt/nvda && C="docker compose -f compose.yaml -f compose.cloud.yaml"
+$C ps                                  # status
+$C logs -f app                         # agent log
+git pull && $C up --build -d           # update to the latest commit
+```
+
+**Switching the cloud server to the live replay:** edit `/opt/nvda/.env` (`DATA_MODE=replay`, `MARKET_API_URL`,
+`MARKET_API_TOKEN`, `SESSION_ID`), then run `$C up -d`. The agent starts polling right away.
+
+**Shutting it down after the evaluation period** removes all billable resources:
+
+```bash
+aws ec2 terminate-instances --instance-ids <instance-id>          # also deletes the disk
+aws ec2 release-address --allocation-id <eip-allocation-id>       # frees the Elastic IP
+aws ec2 delete-security-group --group-id sg-0beffc63ea3e42b92
+aws ec2 delete-key-pair --key-name nvda-21i-0708-key
+```

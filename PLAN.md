@@ -94,4 +94,6 @@ channel and gets the URL privately; redacted delivery proof goes in `evidence/sl
   project so synthetic models never reach a live replay.
 * **Step 10:** added a read-only control-panel web UI served by the app at `/` (overview, agent trace, models,
   monitoring links + embedded Grafana) so the whole system can be followed from one page.
+* **Step 11:** deployed to AWS EC2 (eu-north-1, m7i-flex.large, Elastic IP 13.61.137.67) for 24/7 access during
+  the evaluation period; MLflow/Prometheus/Alertmanager placed behind a basic-auth gateway for public exposure.
 * Kubernetes bonus not attempted (time budget).
