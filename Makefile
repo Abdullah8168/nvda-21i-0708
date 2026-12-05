@@ -21,7 +21,8 @@ compare:         ## walk-forward model comparison -> evidence/model_selection.js
 export-mlflow:   ## export MLflow runs -> evidence/mlflow_runs.json
 	$(PYTHON) scripts/export_mlflow.py
 
-data:            ## rebuild data/nvda.csv from the raw multi-ticker file (RAW=path/to/all_stocks_5yr.csv)
+RAW ?= data/raw/all_stocks_5yr.csv
+data:            ## rebuild data/nvda.csv from the raw multi-ticker file (committed at data/raw/all_stocks_5yr.csv)
 	$(PYTHON) scripts/extract_nvda.py $(RAW)
 
 up:

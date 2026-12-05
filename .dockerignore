@@ -10,3 +10,4 @@ evidence
 *.secret
 .vscode
 .idea
+data/raw/

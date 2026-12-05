@@ -162,8 +162,11 @@ Source modules (`src/nvda/`):
 2018-02-07**. No splits occurred in this window, so prices are used as supplied (no second adjustment).
 
 ```bash
-make data RAW=path/to/all_stocks_5yr.csv     # = python scripts/extract_nvda.py <raw> → data/nvda.csv
+make data                                    # = python scripts/extract_nvda.py data/raw/all_stocks_5yr.csv → data/nvda.csv
 ```
+
+The original multi-ticker file is committed at `data/raw/all_stocks_5yr.csv` (≈30 MB, stored byte-for-byte with
+the SHA-256 above), so the extraction can be reproduced straight from a clone.
 
 **Validation rules** (`data.validate_bars`, applied to the CSV and to every API snapshot):
 

@@ -13,7 +13,8 @@ __pycache__/
 mlruns/
 mlflow.db
 runtime/
-/data/raw/
+/data/raw/*
+!/data/raw/all_stocks_5yr.csv
 
 # os/editor
 .DS_Store
