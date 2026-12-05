@@ -8,11 +8,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from .agent import Agent
 from .config import load_settings
+
+STATIC = Path(__file__).resolve().parent / "static"
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -77,6 +79,32 @@ def create_app(agent: Agent | None = None, start_listener: bool = True) -> FastA
     @app.get("/metrics")
     def metrics():
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    # ---------------- control-panel UI (read-only; never exposes credentials) ----------------
+    @app.get("/", include_in_schema=False)
+    @app.get("/ui", include_in_schema=False)
+    def ui():
+        return FileResponse(STATIC / "index.html", media_type="text/html")
+
+    def _tail(name: str, limit: int) -> list[dict]:
+        ag = holder["agent"]
+        if ag is None:
+            return []
+        rows = ag.store.read_jsonl(name)
+        return rows[-max(1, min(limit, 1000)):]
+
+    @app.get("/ui/api/events")
+    def ui_events(limit: int = 200):
+        return _tail("agent_events.jsonl", limit)
+
+    @app.get("/ui/api/predictions")
+    def ui_predictions(limit: int = 100):
+        return _tail("predictions.jsonl", limit)
+
+    @app.get("/ui/api/registry")
+    def ui_registry():
+        ag = holder["agent"]
+        return ag.registry.read() if ag else {"serving": None, "models": {}, "history": []}
 
     return app
 

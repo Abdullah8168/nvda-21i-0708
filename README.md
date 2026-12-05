@@ -46,7 +46,8 @@ docker compose ps             # all services should be "Up"; app becomes "health
 
 | Service | URL on the host | Notes |
 |---|---|---|
-| App (REST API + agent) | http://localhost:8000 | `/health`, `/ready`, `/prediction/latest`, `/metrics`, `/agent/status` |
+| **Control panel (UI)** | **http://localhost:8000/** | one page for everything — see [section 9a](#9a-control-panel-ui) |
+| App (REST API + agent) | http://localhost:8000 | `/health`, `/ready`, `/prediction/latest`, `/metrics`, `/agent/status`, interactive docs at `/docs` |
 | Grafana | http://localhost:3000 | dashboard "NVDA Market Intelligence - Operations"; anonymous viewing on, admin/admin |
 | Prometheus | http://localhost:9090 | targets, alert rules |
 | Alertmanager | http://localhost:9093 | routes alerts to Slack |
@@ -352,6 +353,21 @@ processing only), `nvda_submission_failures_total`; additional `nvda_drift_psi{f
 `nvda_events_processed_total`, `nvda_evidence_failures_total`, `nvda_abstentions_total{reason}`,
 `nvda_retrain_blocked_total`. All are exposed from start-up, before the first event.
 
+### 9a. Control panel (UI)
+
+Open **http://localhost:8000/** (also `/ui`). The page is served by the app itself, so nothing extra has to run; it
+refreshes every 5 seconds and only reads data (it never shows the token or the Slack webhook).
+
+| Tab | What it shows |
+|---|---|
+| **Overview** | mode / health / readiness badges; agent state and last action; serving model and its training cutoff; drift flag with PSI per feature; last event and receipt; accepted predictions vs abstentions; validation and submission failures; retrains by outcome; average event latency; the latest prediction (direction, probability bar, reason, model, hashes); the 10 most recent decisions |
+| **Agent activity** | the full agent trace (fetch, validate, drift check, predict, submit, retrain, quality check, promote/reject) with key details and an action filter, and every submission attempt with HTTP status and receipt |
+| **Models** | every registered model (decision, trigger, training cutoff, rows, holdout Brier candidate/baseline/incumbent, MLflow run, SHA-256) and the promotion history with each gate check |
+| **Monitoring & tools** | the Grafana operations dashboard embedded, plus one-click links to API docs, Grafana, MLflow, Prometheus, Alertmanager, Slack, raw metrics and agent status |
+
+Direct links to a tab: `http://localhost:8000/#activity`, `#models`, `#monitoring`. The page uses three read-only
+helper endpoints: `/ui/api/events`, `/ui/api/predictions` and `/ui/api/registry`.
+
 ---
 
 ## 10. Monitoring: Prometheus, Grafana, Alertmanager → Slack
@@ -378,7 +394,7 @@ from the rules above. Delivered alerts appear in the Slack channel `#nvda-21i-07
 
 ## 11. Tests
 
-`make test` (or `docker compose exec app make test`) runs 54 pytest tests, about 15–30 s:
+`make test` (or `docker compose exec app make test`) runs 55 pytest tests, about 15–30 s:
 
 | File | Covers |
 |---|---|
@@ -387,7 +403,7 @@ from the rules above. Delivered alerts appear in the Slack channel `#nvda-21i-07
 | `test_contract.py` | payload keys/types/hashes, direction boundary (0.5 → DOWN), abstention envelopes, INVALID_DATA and MODEL_UNAVAILABLE, fallback model, offline/replay configuration, no secrets in logs |
 | `test_duplicates_idempotence.py` | repeated polls, crash/restart resends the identical payload, 200 identical retry vs 409 conflict, transient retries with the same body, event mismatch discarded, closed events, no blind retry on 401 |
 | `test_lifecycle.py` | promotion, forced rejection, baseline-losing candidate rejected, blocked training and automatic resume, rollback, tamper detection, PSI behaviour, drift → retrain → gate → promote in the agent |
-| `test_api.py` | all five endpoints before/after the first event, `/ready` 503 without a model |
+| `test_api.py` | all five endpoints before/after the first event, `/ready` 503 without a model, control-panel UI and its data endpoints (no secrets) |
 
 ---
 
@@ -431,7 +447,7 @@ cp .env.example .env && edit .env                      # ROLL_NO, DATA_MODE, cre
 docker compose up --build -d && docker compose ps       # all Up, app healthy
 curl localhost:8000/health ; curl localhost:8000/ready ; curl localhost:8000/agent/status
 curl localhost:8000/prediction/latest ; curl -s localhost:8000/metrics | grep ^nvda_
-docker compose exec app make test                       # 54 passed
+docker compose exec app make test                       # 55 passed
 docker compose exec app make train                      # MLflow run + gate decision
 python scripts/fire_test_alert.py                       # Slack test alert
 docker compose restart app && curl localhost:8000/ready # same model after restart (persistence)

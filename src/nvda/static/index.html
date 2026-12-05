@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVDA Market Intelligence — Control Panel</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --panel2: #1e2739; --line: #2a354d; --text: #e6ebf5; --muted: #8d99b3;
+    --accent: #76b900; --up: #2fbf71; --down: #ef5b5b; --warn: #f2b134; --info: #4ea1ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px;
+           background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); color: #0f1420; font-weight: 800;
+          display: grid; place-items: center; font-size: 10px; letter-spacing: -.02em; }
+  .brand h1 { font-size: 17px; margin: 0; }
+  .brand small { color: var(--muted); display: block; font-size: 12px; }
+  .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); }
+  .pill.ok { background: rgba(47,191,113,.15); color: var(--up); border-color: rgba(47,191,113,.4); }
+  .pill.bad { background: rgba(239,91,91,.15); color: var(--down); border-color: rgba(239,91,91,.4); }
+  .pill.warn { background: rgba(242,177,52,.15); color: var(--warn); border-color: rgba(242,177,52,.4); }
+  .pill.muted { color: var(--muted); }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: none; color: var(--muted); padding: 12px 16px; font-size: 14px; cursor: pointer;
+               border-bottom: 2px solid transparent; }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  .tab { display: none; } .tab.active { display: block; }
+  .grid { display: grid; gap: 14px; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .card .value { font-size: 20px; font-weight: 700; margin-top: 6px; word-break: break-all; }
+  .card .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .two { grid-template-columns: 1.1fr 1fr; margin-top: 14px; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .pred { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .dir { font-size: 44px; font-weight: 800; letter-spacing: .02em; }
+  .dir.UP { color: var(--up); } .dir.DOWN { color: var(--down); } .dir.ABSTAINED { color: var(--warn); font-size: 30px; }
+  .bar { height: 10px; background: var(--panel2); border-radius: 6px; overflow: hidden; margin-top: 8px; width: 260px; max-width: 100%; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--down), var(--warn) 50%, var(--up)); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.mono, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--panel2); }
+  .t-PROMOTE, .t-PASS, .t-ACCEPTED, .t-PROMOTED, .t-OK { color: var(--up); }
+  .t-REJECT, .t-FAIL, .t-ERROR, .t-REJECTED, .t-DETECTED { color: var(--down); }
+  .t-ABSTAIN, .t-RETRAIN_REQUESTED, .t-TRAIN, .t-QUALITY_CHECK, .t-ROWS_REJECTED, .t-FAIL_AS_OF_BAR { color: var(--warn); }
+  .links { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  a.tile { display: block; text-decoration: none; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 12px; padding: 16px; transition: border-color .15s, transform .15s; }
+  a.tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+  a.tile b { display: block; font-size: 15px; margin-bottom: 4px; }
+  a.tile span { color: var(--muted); font-size: 12px; }
+  iframe { width: 100%; height: 780px; border: 1px solid var(--line); border-radius: 12px; background: #111; margin-top: 14px; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
+  .filter { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">NVDA</div>
+    <div><h1>NVDA Market Intelligence</h1><small id="sub">Next-session direction service · loading…</small></div>
+  </div>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <span id="pill-mode" class="pill muted">mode</span>
+    <span id="pill-health" class="pill muted">health</span>
+    <span id="pill-ready" class="pill muted">ready</span>
+  </div>
+</header>
+<nav>
+  <button class="active" data-tab="overview">Overview</button>
+  <button data-tab="activity">Agent activity</button>
+  <button data-tab="models">Models</button>
+  <button data-tab="monitoring">Monitoring &amp; tools</button>
+</nav>
+
+<main>
+  <!-- OVERVIEW -->
+  <section id="overview" class="tab active">
+    <div class="grid cards">
+      <div class="card"><div class="label">Agent state</div><div class="value" id="c-state">–</div><div class="sub" id="c-action">last action –</div></div>
+      <div class="card"><div class="label">Serving model</div><div class="value" id="c-model">–</div><div class="sub" id="c-trained">–</div></div>
+      <div class="card"><div class="label">Drift</div><div class="value" id="c-drift">–</div><div class="sub" id="c-psi">PSI –</div></div>
+      <div class="card"><div class="label">Last event</div><div class="value mono" id="c-event">–</div><div class="sub mono" id="c-receipt">receipt –</div></div>
+      <div class="card"><div class="label">Predictions accepted</div><div class="value" id="m-pred">–</div><div class="sub" id="m-abst">abstained –</div></div>
+      <div class="card"><div class="label">Validation failures</div><div class="value" id="m-val">–</div><div class="sub" id="m-subfail">submission failures –</div></div>
+      <div class="card"><div class="label">Retrains</div><div class="value" id="m-retrain">–</div><div class="sub" id="m-retrain-sub">–</div></div>
+      <div class="card"><div class="label">Avg event latency</div><div class="value" id="m-lat">–</div><div class="sub" id="m-events">events –</div></div>
+    </div>
+
+    <div class="grid two">
+      <div class="card">
+        <h2>Latest prediction</h2>
+        <div id="pred-empty" class="muted">No prediction attempted yet.</div>
+        <div id="pred-box" style="display:none">
+          <div class="pred">
+            <div><div class="dir" id="p-dir">–</div><div class="muted small" id="p-dates">–</div></div>
+            <div>
+              <div class="muted small">probability of UP</div>
+              <div style="font-size:28px;font-weight:700" id="p-prob">–</div>
+              <div class="bar"><div id="p-bar" style="width:0%"></div></div>
+            </div>
+          </div>
+          <div class="kv" style="margin-top:16px">
+            <div>Status / reason</div><div id="p-status">–</div>
+            <div>Session / event</div><div class="mono" id="p-ids">–</div>
+            <div>Model</div><div class="mono" id="p-model">–</div>
+            <div>Trained through</div><div id="p-tt">–</div>
+            <div>Data SHA-256</div><div class="mono" id="p-data">–</div>
+            <div>Drift flagged</div><div id="p-drift">–</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Recent decisions</h2>
+        <table><thead><tr><th>Time (UTC)</th><th>Event</th><th>Action</th><th>Outcome</th></tr></thead>
+          <tbody id="recent"><tr><td colspan="4" class="muted">–</td></tr></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section id="activity" class="tab">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">Agent event trace <span class="muted small">(agent_events.jsonl, newest first)</span></h2>
+        <select id="f-action" class="filter"><option value="">All actions</option></select>
+      </div>
+      <table><thead><tr><th>Time (UTC)</th><th>Event</th><th>Action</th><th>Outcome</th><th>Model</th><th>Details</th></tr></thead>
+        <tbody id="events"><tr><td colspan="6" class="muted">–</td></tr></tbody></table>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Submission attempts <span class="muted small">(predictions.jsonl, newest first)</span></h2>
+      <table><thead><tr><th>Time (UTC)</th><th>Event</th><th>Attempt</th><th>Status</th><th>P(up)</th><th>HTTP</th><th>Receipt / error</th></tr></thead>
+        <tbody id="subs"><tr><td colspan="7" class="muted">–</td></tr></tbody></table>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section id="models" class="tab">
+    <div class="card">
+      <h2>Registered models</h2>
+      <table><thead><tr><th>Version</th><th>Decision</th><th>Trigger</th><th>Trained through</th><th>Rows</th><th>Holdout Brier (cand / base / inc)</th><th>MLflow run</th><th>SHA-256</th></tr></thead>
+        <tbody id="models-t"><tr><td colspan="8" class="muted">–</td></tr></tbody></table>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Promotion history</h2>
+      <table><thead><tr><th>Time (UTC)</th><th>Candidate</th><th>Decision</th><th>Trigger</th><th>Serving before → after</th><th>Gate checks</th></tr></thead>
+        <tbody id="history-t"><tr><td colspan="6" class="muted">–</td></tr></tbody></table>
+    </div>
+  </section>
+
+  <!-- MONITORING -->
+  <section id="monitoring" class="tab">
+    <div class="grid links" id="tiles"></div>
+    <iframe id="grafana" title="Grafana dashboard" loading="lazy"></iframe>
+    <p class="muted small">If the dashboard does not load, start the full stack with <span class="mono">docker compose up -d</span>
+      or open Grafana directly from the tile above.</p>
+  </section>
+</main>
+<footer>Simulated research service — probabilities are estimates, not investment advice. Auto-refresh every 5 s.</footer>
+
+<script>
+const host = location.hostname || "localhost";
+const TOOLS = [
+  ["API documentation", "Interactive endpoints (Swagger UI)", `${location.origin}/docs`],
+  ["Grafana dashboard", "Operations: data quality, drift, submissions, latency, lifecycle", `http://${host}:3000/d/nvda-ops`],
+  ["MLflow", "Training runs, metrics, model artifacts", `http://${host}:5050`],
+  ["Prometheus", "Metrics and alert rules", `http://${host}:9090/alerts`],
+  ["Alertmanager", "Active alerts routed to Slack", `http://${host}:9093`],
+  ["Slack alerts", "#nvda-21i-0708-alerts (MLOPS_ACTIVITY workspace)", "https://app.slack.com/client"],
+  ["Raw metrics", "Prometheus exposition from this service", `${location.origin}/metrics`],
+  ["Agent status JSON", "/agent/status", `${location.origin}/agent/status`],
+];
+document.getElementById("tiles").innerHTML = TOOLS.map(([t, d, u]) =>
+  `<a class="tile" href="${u}" target="_blank" rel="noopener"><b>${t} ↗</b><span>${d}</span></a>`).join("");
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === b.dataset.tab));
+  if (b.dataset.tab === "monitoring") {
+    const f = document.getElementById("grafana");
+    if (!f.src) f.src = `http://${host}:3000/d/nvda-ops?orgId=1&kiosk&refresh=10s`;
+  }
+});
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const t = ts => ts ? esc(String(ts).replace("T", " ").replace("Z", "")) : "–";
+const tag = s => `<span class="tag t-${esc(s)}">${esc(s)}</span>`;
+async function j(url) { const r = await fetch(url, {cache: "no-store"}); return {ok: r.ok, status: r.status, body: r.ok ? await r.json() : null}; }
+
+function parseMetrics(text) {
+  const m = {};
+  for (const line of text.split("\n")) {
+    if (!line || line.startsWith("#")) continue;
+    const i = line.lastIndexOf(" "); const key = line.slice(0, i); const v = parseFloat(line.slice(i + 1));
+    m[key] = v;
+  }
+  const g = (k) => m[k] ?? 0;
+  const sumWhere = (prefix) => Object.entries(m).filter(([k]) => k.startsWith(prefix)).reduce((a, [, v]) => a + v, 0);
+  return { m, g, sumWhere };
+}
+
+function summarize(d) {
+  if (!d || typeof d !== "object") return "";
+  const keys = ["probability_up","direction","reason_code","statistic","threshold","detected","candidate","candidate_brier",
+                "baseline_brier","incumbent_brier","passed","new_version","old_version","serving_verified","trigger",
+                "receipt_id","http_status","rows","n_valid","n_invalid_rows","as_of_bar_valid","reason","label_cutoff",
+                "data_version","mlflow_run_id","snapshot_ref"];
+  const out = [];
+  for (const k of keys) if (d[k] !== undefined && d[k] !== null) {
+    let v = d[k]; if (typeof v === "number") v = Math.round(v * 10000) / 10000;
+    out.push(`<b>${k}</b>=${esc(typeof v === "object" ? JSON.stringify(v) : v)}`);
+  }
+  return out.slice(0, 6).join(" · ");
+}
+
+let allEvents = [];
+function renderEvents() {
+  const f = $("f-action").value;
+  const rows = allEvents.filter(e => !f || e.action === f).slice(0, 150);
+  $("events").innerHTML = rows.length ? rows.map(e => `<tr><td class="mono">${t(e.timestamp_utc)}</td><td class="mono">${esc(e.event_id ?? "—")}</td>
+    <td>${tag(e.action)}</td><td>${tag(e.outcome)}</td><td class="mono">${esc(e.model_version ?? "—")}</td>
+    <td class="small">${summarize(e.details)}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">No events yet.</td></tr>`;
+}
+
+async function refresh() {
+  try {
+    const [h, r, s, p, mt, ev, reg, pr] = await Promise.all([
+      j("/health"), j("/ready"), j("/agent/status"), j("/prediction/latest"),
+      fetch("/metrics", {cache: "no-store"}).then(x => x.text()),
+      j("/ui/api/events?limit=300"), j("/ui/api/registry"), j("/ui/api/predictions?limit=100")]);
+
+    $("pill-health").className = "pill " + (h.ok ? "ok" : "bad"); $("pill-health").textContent = h.ok ? "healthy" : "down";
+    $("pill-ready").className = "pill " + (r.status === 200 ? "ok" : "warn"); $("pill-ready").textContent = r.status === 200 ? "ready" : "not ready";
+    const st = s.body || {};
+    $("pill-mode").textContent = (st.mode || "?") + " mode"; $("pill-mode").className = "pill " + (st.mode === "replay" ? "ok" : "muted");
+    $("sub").textContent = `Roll no ${st.roll_no ?? "–"} · next-session direction service`;
+    $("c-state").textContent = st.state ?? "–"; $("c-action").textContent = "last action " + (st.last_action ?? "–");
+    $("c-model").textContent = st.model_version ?? "none";
+    $("c-drift").innerHTML = st.drift_detected ? `<span style="color:var(--down)">DETECTED</span>` : `<span style="color:var(--up)">none</span>`;
+    $("c-event").textContent = st.last_event_id ?? "—"; $("c-receipt").textContent = "receipt " + (st.last_receipt_id ? st.last_receipt_id.slice(0, 12) + "…" : "—");
+
+    const {g, sumWhere, m} = parseMetrics(mt);
+    const predicted = g('nvda_predictions_total{status="PREDICTED"}'), abst = g('nvda_predictions_total{status="ABSTAINED"}');
+    $("m-pred").textContent = predicted; $("m-abst").textContent = "abstained " + abst;
+    $("m-val").textContent = g("nvda_data_validation_failures_total"); $("m-subfail").textContent = "submission failures " + g("nvda_submission_failures_total");
+    const pro = g('nvda_model_retrains_total{outcome="promoted"}'), rej = g('nvda_model_retrains_total{outcome="rejected"}'), fail = g('nvda_model_retrains_total{outcome="failed"}');
+    $("m-retrain").textContent = pro + rej + fail; $("m-retrain-sub").textContent = `promoted ${pro} · rejected ${rej} · failed ${fail} · blocked ${g("nvda_retrain_blocked_total")}`;
+    const lc = g("nvda_prediction_latency_seconds_count"), ls = g("nvda_prediction_latency_seconds_sum");
+    $("m-lat").textContent = lc ? (ls / lc).toFixed(2) + " s" : "–"; $("m-events").textContent = "events processed " + g("nvda_events_processed_total");
+    const psi = Object.entries(m).filter(([k]) => k.startsWith("nvda_drift_psi")).map(([k, v]) => `${k.match(/feature="([^"]+)"/)?.[1]} ${v.toFixed(2)}`);
+    $("c-psi").textContent = psi.length ? "PSI " + psi.join(" · ") : "PSI – (needs replay data)";
+
+    const regb = reg.body || {models: {}, history: [], serving: null};
+    const sm = regb.serving ? regb.models[regb.serving] : null;
+    $("c-trained").textContent = sm ? `trained through ${sm.trained_through}` : "–";
+
+    if (p.ok) {
+      const q = p.body; $("pred-empty").style.display = "none"; $("pred-box").style.display = "block";
+      const d = q.status === "PREDICTED" ? q.direction : "ABSTAINED";
+      $("p-dir").className = "dir " + d; $("p-dir").textContent = d;
+      $("p-dates").textContent = `as of ${q.as_of} → target ${q.target_date ?? "next session"}`;
+      $("p-prob").textContent = q.probability_up == null ? "—" : (q.probability_up * 100).toFixed(1) + " %";
+      $("p-bar").style.width = q.probability_up == null ? "0%" : (q.probability_up * 100) + "%";
+      $("p-status").innerHTML = `${tag(q.status)} ${tag(q.reason_code)}`;
+      $("p-ids").textContent = `${q.session_id} / ${q.event_id ?? "—"}`;
+      $("p-model").textContent = `${q.model_version ?? "—"}  ${q.model_sha256 ? q.model_sha256.slice(0, 16) + "…" : ""}`;
+      $("p-tt").textContent = q.trained_through ?? "—";
+      $("p-data").textContent = q.data_sha256 ? q.data_sha256.slice(0, 32) + "…" : "—";
+      $("p-drift").textContent = q.drift_detected ? "yes" : "no";
+    }
+
+    allEvents = (ev.body || []).slice().reverse();
+    const acts = [...new Set(allEvents.map(e => e.action))].sort();
+    const sel = $("f-action"), cur = sel.value;
+    sel.innerHTML = `<option value="">All actions</option>` + acts.map(a => `<option ${a === cur ? "selected" : ""}>${esc(a)}</option>`).join("");
+    renderEvents();
+    $("recent").innerHTML = allEvents.length ? allEvents.slice(0, 10).map(e => `<tr><td class="mono">${t(e.timestamp_utc)}</td>
+      <td class="mono">${esc(e.event_id ?? "—")}</td><td>${tag(e.action)}</td><td>${tag(e.outcome)}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">No events yet.</td></tr>`;
+
+    const subs = (pr.body || []).slice().reverse();
+    $("subs").innerHTML = subs.length ? subs.map(x => `<tr><td class="mono">${t(x.timestamp_utc)}</td><td class="mono">${esc(x.event_id ?? "—")}</td>
+      <td>${esc(x.attempt_no)}</td><td>${tag(x.payload?.status)} ${tag(x.payload?.reason_code)}</td>
+      <td>${x.payload?.probability_up ?? "—"}</td><td>${esc(x.http_status ?? "—")}</td>
+      <td class="mono small">${esc(x.receipt?.receipt_id ?? x.error ?? "—")}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="muted">No submissions yet.</td></tr>`;
+
+    const decided = {}; for (const hh of regb.history) if (hh.candidate) decided[hh.candidate] = hh.decision;
+    const mv = Object.values(regb.models).reverse();
+    const f4 = v => v == null ? "–" : v.toFixed(4);
+    $("models-t").innerHTML = mv.length ? mv.map(x => `<tr><td class="mono">${esc(x.version)}${x.version === regb.serving ? ' <span class="pill ok">serving</span>' : ""}</td>
+      <td>${tag(decided[x.version] ?? x.decision)}</td><td class="small">${esc(x.trigger)}</td><td>${esc(x.trained_through)}</td><td>${esc(x.train_rows)}</td>
+      <td class="mono">${f4(x.holdout?.candidate?.brier)} / ${f4(x.holdout?.baseline?.brier)} / ${f4(x.holdout?.incumbent?.brier)}</td>
+      <td class="mono small">${esc(x.mlflow_run_id ? x.mlflow_run_id.slice(0, 10) + "…" : "—")}</td>
+      <td class="mono small">${esc(x.model_sha256?.slice(0, 12))}…</td></tr>`).join("") : `<tr><td colspan="8" class="muted">No models.</td></tr>`;
+    $("history-t").innerHTML = regb.history.length ? regb.history.slice().reverse().map(hh => {
+      const checks = hh.gate ? Object.entries(hh.gate.checks).map(([k, v]) => `${v ? "✔" : "✘"} ${k}`).join("<br>") : esc(hh.reason ?? "");
+      return `<tr><td class="mono">${t(hh.timestamp_utc)}</td><td class="mono">${esc(hh.candidate ?? "—")}</td><td>${tag(hh.decision)}</td>
+        <td class="small">${esc(hh.trigger ?? "—")}</td><td class="mono">${esc(hh.previous_serving ?? "—")} → ${esc(hh.serving_after ?? "—")}</td>
+        <td class="small">${checks}</td></tr>`; }).join("") : `<tr><td colspan="6" class="muted">No history.</td></tr>`;
+  } catch (e) {
+    $("pill-health").className = "pill bad"; $("pill-health").textContent = "unreachable";
+  }
+}
+$("f-action").onchange = renderEvents;
+const start = document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`); if (start) start.click();
+refresh(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>

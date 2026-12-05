@@ -92,4 +92,6 @@ channel and gets the URL privately; redacted delivery proof goes in `evidence/sl
 * **Step 9:** inspection of the Docker replay evidence found an abstention reporting a model trained after
   `as_of`; fixed with a regression test. Demo volumes were wiped and the mock demo moved to a separate Compose
   project so synthetic models never reach a live replay.
+* **Step 10:** added a read-only control-panel web UI served by the app at `/` (overview, agent trace, models,
+  monitoring links + embedded Grafana) so the whole system can be followed from one page.
 * Kubernetes bonus not attempted (time budget).

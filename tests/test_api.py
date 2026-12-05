@@ -25,6 +25,24 @@ def test_endpoints_before_and_after_first_event(tmp_path, v1_csv):
         assert c.get("/agent/status").json()["last_receipt_id"]
 
 
+def test_control_panel_ui_and_its_data_endpoints(tmp_path, v1_csv):
+    agent, tc = make_agent(tmp_path, v1_csv)
+    tc.post("/mock/advance")
+    agent.step()
+    with TestClient(create_app(agent, start_listener=False)) as c:
+        for path in ("/", "/ui"):
+            r = c.get(path)
+            assert r.status_code == 200 and "NVDA Market Intelligence" in r.text
+        ev = c.get("/ui/api/events?limit=5").json()
+        assert 0 < len(ev) <= 5 and {"action", "outcome", "timestamp_utc"} <= set(ev[-1])
+        pr = c.get("/ui/api/predictions").json()
+        assert pr[-1]["event_id"] == "evt-0001"
+        reg = c.get("/ui/api/registry").json()
+        assert reg["serving"] == agent.model_version
+        blob = c.get("/ui/api/events?limit=1000").text + c.get("/ui/api/predictions").text
+        assert "secret-token" not in blob
+
+
 def test_ready_is_503_without_model(tmp_path, v1_csv):
     agent, _ = make_agent(tmp_path, v1_csv, bootstrap=False)
     with TestClient(create_app(agent, start_listener=False)) as c:
