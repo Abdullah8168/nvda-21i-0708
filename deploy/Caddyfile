@@ -1,0 +1,30 @@
+{
+	admin off
+	auto_https off
+}
+
+# MLflow UI (MLflow checks the Host header, so present the internal name)
+:5050 {
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+	reverse_proxy mlflow:5000 {
+		header_up Host mlflow:5000
+	}
+}
+
+# Prometheus UI
+:9090 {
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+	reverse_proxy prometheus:9090
+}
+
+# Alertmanager UI
+:9093 {
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+	reverse_proxy alertmanager:9093
+}

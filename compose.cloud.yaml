@@ -1,0 +1,34 @@
+# Cloud overlay for a public server:
+#   docker compose -f compose.yaml -f compose.cloud.yaml up --build -d
+# Public without login : app/control panel (8000, read-only) and Grafana (3000, anonymous viewer).
+# Behind basic auth   : MLflow (5050), Prometheus (9090), Alertmanager (9093) via the Caddy gateway.
+# Credentials come from the server's private .env (BASIC_AUTH_USER, BASIC_AUTH_HASH, GRAFANA_ADMIN_PASSWORD).
+
+services:
+  mlflow:
+    ports: !reset []
+  prometheus:
+    ports: !reset []
+  alertmanager:
+    ports: !reset []
+
+  gateway:
+    image: caddy:2-alpine
+    environment:
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?set BASIC_AUTH_USER in .env}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:?set BASIC_AUTH_HASH in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    ports:
+      - "5050:5050"
+      - "9090:9090"
+      - "9093:9093"
+    depends_on:
+      - mlflow
+      - prometheus
+      - alertmanager
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
