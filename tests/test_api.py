@@ -48,3 +48,33 @@ def test_ready_is_503_without_model(tmp_path, v1_csv):
     with TestClient(create_app(agent, start_listener=False)) as c:
         r = c.get("/ready")
         assert r.status_code == 503 and r.json()["ready"] is False
+
+
+def test_connect_popup_switches_cloud_agent_to_replay(tmp_path, v1_csv, monkeypatch):
+    """The control-panel 'Connect to market API' flow: auth required, URL/token/session verified, agent hot-swapped."""
+    import base64
+    from nvda.client import MarketClient
+    from tests_helpers import TOKEN
+    monkeypatch.setenv("UI_ADMIN_USER", "instructor")
+    monkeypatch.setenv("UI_ADMIN_PASSWORD", "pw")
+    agent, tc = make_agent(tmp_path, v1_csv)
+    factory = lambda url, token: MarketClient(url, token, http=tc, sleep=lambda _: None)
+    auth = {"Authorization": "Basic " + base64.b64encode(b"instructor:pw").decode()}
+    body = {"market_api_url": "http://testserver", "token": TOKEN, "session_id": "s-1"}
+    with TestClient(create_app(agent, start_listener=False, client_factory=factory)) as c:
+        assert c.post("/ui/api/connect", json=body).status_code == 401                       # no login
+        bad = {**body, "session_id": "wrong"}
+        assert c.post("/ui/api/connect", json=bad, headers=auth).json()["error_code"] == "SESSION_MISMATCH"
+        r = c.post("/ui/api/connect", json=body, headers=auth)
+        assert r.status_code == 200 and r.json()["connected"] is True
+        conn = c.get("/ui/api/connection").json()
+        assert conn["mode"] == "replay" and conn["market_api_url"] == "http://testserver" and "token" not in conn
+        tc.post("/mock/advance")
+        import time
+        for _ in range(100):                                                                   # agent polls by itself
+            if c.get("/agent/status").json()["last_receipt_id"]:
+                break
+            time.sleep(0.1)
+        assert c.get("/agent/status").json()["last_event_id"] == "evt-0001"
+        d = c.post("/ui/api/disconnect", headers=auth)
+        assert d.status_code == 200 and c.get("/ui/api/connection").json()["mode"] == "offline"

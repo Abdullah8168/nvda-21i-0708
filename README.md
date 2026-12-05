@@ -105,7 +105,7 @@ The mode is a **configuration-only** switch; the same `docker compose up --build
 | `EVIDENCE_PATH` | `/evidence` | same | persistent volume for logs, receipts, snapshots, state |
 | `SLACK_WEBHOOK_URL` | private | private | Slack incoming webhook used by Alertmanager |
 
-Optional: `MLFLOW_HOST_PORT` (default 5050), `GRAFANA_ADMIN_PASSWORD`, `LOG_LEVEL`, and `MOCK_*` (mock demo only).
+Optional: `MLFLOW_HOST_PORT` (default 5050), `GRAFANA_ADMIN_PASSWORD`, `UI_ADMIN_USER` / `UI_ADMIN_PASSWORD` (enable the UI connect pop-up), `LOG_LEVEL`, and `MOCK_*` (mock demo only).
 
 **Frozen policy.** Drift thresholds, quality-gate criteria and the model choice are constants in
 [`src/nvda/policy.py`](src/nvda/policy.py). They are deliberately **not** read from the environment, so runtime
@@ -368,6 +368,26 @@ refreshes every 5 seconds and only reads data (it never shows the token or the S
 
 Direct links to a tab: `http://localhost:8000/#activity`, `#models`, `#monitoring`. The page uses three read-only
 helper endpoints: `/ui/api/events`, `/ui/api/predictions` and `/ui/api/registry`.
+
+#### Connect to market API (pop-up)
+
+The **Connect to market API** button in the header opens a pop-up that points the running deployment (local or
+cloud) at any market API, for example the instructor's replay server on his own machine, without editing files or
+restarting containers.
+
+1. Enter the **market API URL** (e.g. `http://<his-public-ip>:8001`; a trailing `/v1` is removed), the **session ID**,
+   the **bearer token**, optionally the **roll number**, and the **admin login** (`UI_ADMIN_USER` / `UI_ADMIN_PASSWORD`).
+2. Before switching, the app checks the server: it must be reachable, accept the token and report the same session
+   (`GET /v1/session`). Any failure is shown in the pop-up and nothing changes.
+3. On success the agent is swapped for a replay agent at once: it polls that server, validates bars, checks drift,
+   predicts, submits, and retrains in the background. Everything appears live in the other tabs, Grafana and Slack.
+4. The connection is saved on the server volume (`evidence/state/connection.json`, never committed and never returned
+   by any endpoint), so it survives restarts. **Disconnect** deletes it and goes back to offline mode.
+
+Endpoints: `GET /ui/api/connection` (mode, URL, session; never the token), `POST /ui/api/connect` and
+`POST /ui/api/disconnect` (both require the admin login; the pop-up is disabled when these variables are not set).
+The market API has to be reachable from the deployment: from AWS that means a public IP with the port open, or a
+tunnel such as `ngrok http 8001` or `cloudflared tunnel --url http://localhost:8001`.
 
 ---
 

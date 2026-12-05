@@ -63,6 +63,17 @@
   .muted { color: var(--muted); } .small { font-size: 12px; }
   footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
   .filter { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .btn { background: var(--accent); color: #0f1420; border: none; border-radius: 8px; padding: 7px 14px; font-weight: 700; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 20; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: 460px; max-width: 94vw; }
+  .modal h3 { margin: 0 0 4px; } .modal p { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .modal label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  .modal input { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+  .modal .row { display: flex; gap: 10px; } .modal .row > div { flex: 1; }
+  .modal .actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; }
+  #c-msg { font-size: 13px; margin-top: 12px; min-height: 18px; }
 </style>
 </head>
 <body>
@@ -72,6 +83,7 @@
     <div><h1>NVDA Market Intelligence</h1><small id="sub">Next-session direction service · loading…</small></div>
   </div>
   <div style="display:flex; gap:8px; align-items:center;">
+    <button id="btn-connect" class="btn">Connect to market API</button>
     <span id="pill-mode" class="pill muted">mode</span>
     <span id="pill-health" class="pill muted">health</span>
     <span id="pill-ready" class="pill muted">ready</span>
@@ -168,6 +180,31 @@
       or open Grafana directly from the tile above.</p>
   </section>
 </main>
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3>Connect to a market API</h3>
+    <p>Enter the instructor market API. The service checks it, switches to replay mode and starts polling,
+       predicting and submitting from the cloud. Current: <b id="c-current">–</b></p>
+    <label>Market API base URL (reachable from the internet, without /v1)</label>
+    <input id="f-url" placeholder="https://your-server.example.com">
+    <div class="row">
+      <div><label>Session ID</label><input id="f-session" placeholder="demo-01"></div>
+      <div><label>Roll no</label><input id="f-roll" placeholder="21i-0708"></div>
+    </div>
+    <label>Bearer token</label><input id="f-token" type="password" placeholder="individual token">
+    <div class="row">
+      <div><label>Admin user</label><input id="f-user" placeholder="instructor"></div>
+      <div><label>Admin password</label><input id="f-pass" type="password"></div>
+    </div>
+    <div id="c-msg"></div>
+    <div class="actions">
+      <button class="btn ghost" id="btn-disconnect">Disconnect (offline)</button>
+      <div style="display:flex;gap:8px"><button class="btn ghost" id="btn-cancel">Close</button>
+        <button class="btn" id="btn-go">Check &amp; connect</button></div>
+    </div>
+  </div>
+</div>
+
 <footer>Simulated research service — probabilities are estimates, not investment advice. Auto-refresh every 5 s.</footer>
 
 <script>
@@ -316,6 +353,39 @@ async function refresh() {
   }
 }
 $("f-action").onchange = renderEvents;
+
+async function loadConn() {
+  const c = (await j("/ui/api/connection")).body || {};
+  $("c-current").textContent = c.mode === "replay" ? `replay → ${c.market_api_url} (session ${c.session_id})` : "offline (local CSV)";
+  if (c.market_api_url) $("f-url").value = c.market_api_url;
+  if (c.session_id) $("f-session").value = c.session_id;
+  if (c.roll_no) $("f-roll").value = c.roll_no;
+  if (!c.connect_enabled) { $("c-msg").innerHTML = '<span style="color:var(--warn)">Connecting is disabled on this server (no admin login configured).</span>'; }
+}
+async function call(path, body) {
+  const auth = "Basic " + btoa(`${$("f-user").value}:${$("f-pass").value}`);
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "Authorization": auth},
+                               body: body ? JSON.stringify(body) : null});
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  return {ok: r.ok, data};
+}
+$("btn-connect").onclick = () => { $("modal").classList.add("open"); $("c-msg").textContent = ""; loadConn(); };
+$("btn-cancel").onclick = () => $("modal").classList.remove("open");
+$("btn-go").onclick = async () => {
+  $("c-msg").innerHTML = '<span class="muted">Checking the market API…</span>';
+  const res = await call("/ui/api/connect", {market_api_url: $("f-url").value, token: $("f-token").value,
+                                             session_id: $("f-session").value, roll_no: $("f-roll").value});
+  $("c-msg").innerHTML = res.ok
+    ? `<span style="color:var(--up)">Connected — server phase ${esc(res.data.phase)}. The agent is now polling from the cloud.</span>`
+    : `<span style="color:var(--down)">${esc(res.data.message || "failed")}</span>`;
+  if (res.ok) { $("f-token").value = ""; loadConn(); refresh(); }
+};
+$("btn-disconnect").onclick = async () => {
+  const res = await call("/ui/api/disconnect");
+  $("c-msg").innerHTML = res.ok ? '<span style="color:var(--up)">Disconnected — back to offline mode.</span>'
+                                : `<span style="color:var(--down)">${esc(res.data.message || "failed")}</span>`;
+  if (res.ok) { loadConn(); refresh(); }
+};
 const start = document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`); if (start) start.click();
 refresh(); setInterval(refresh, 5000);
 </script>

@@ -96,4 +96,6 @@ channel and gets the URL privately; redacted delivery proof goes in `evidence/sl
   monitoring links + embedded Grafana) so the whole system can be followed from one page.
 * **Step 11:** deployed to AWS EC2 (eu-north-1, m7i-flex.large, Elastic IP 13.61.137.67) for 24/7 access during
   the evaluation period; MLflow/Prometheus/Alertmanager placed behind a basic-auth gateway for public exposure.
+* **Step 12:** control-panel pop-up to connect the running (cloud) deployment to any market API at runtime
+  (verified URL/token/session, admin login, agent hot-swap, persisted connection, disconnect).
 * Kubernetes bonus not attempted (time budget).
