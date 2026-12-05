@@ -51,10 +51,23 @@ def test_malformed_as_of_bar_abstains_invalid_data(tmp_path, v1_csv):
 
 def test_model_unavailable_abstains(tmp_path, v1_csv):
     agent, tc = make_agent(tmp_path, v1_csv)
-    agent._model, agent._model_meta = None, None
+    agent._model_for = lambda as_of: (None, None)
     tc.post("/mock/advance")
     p = agent.process_event(agent.client.get_session())
     assert p["reason_code"] == "MODEL_UNAVAILABLE" and p["model_version"] is None
+
+
+def test_model_trained_after_as_of_falls_back_to_earlier_promoted_model(tmp_path, v1_csv, dev_df):
+    from nvda.model import train_candidate
+    agent, tc = make_agent(tmp_path, v1_csv)                 # bootstrap model: trained through 2017-02-06
+    early = agent.model_version
+    train_candidate(dev_df, agent.registry, trigger="t", data_sha256="x")   # through 2018-02-06
+    agent._refresh_model()
+    assert agent.model_version != early
+    tc.post("/mock/advance")
+    p = agent.process_event(agent.client.get_session())     # as_of in 2017 < new model's cutoff
+    assert p["status"] == "PREDICTED" and p["model_version"] == early
+    assert p["trained_through"] < p["as_of"]
 
 
 def test_offline_needs_no_credentials_and_replay_requires_them():

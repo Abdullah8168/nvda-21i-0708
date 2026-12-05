@@ -187,20 +187,32 @@ class Agent:
                              ("INSUFFICIENT_SAMPLE" if not dd["sufficient"] else "NOT_DETECTED"), event_id, details)
         return {"detected": detected, "evidence_id": eid, "details": details}
 
-    def tool_predict(self, hist: pd.DataFrame, as_of: str) -> tuple[float | None, str]:
-        if self._model is None:
-            return None, "MODEL_UNAVAILABLE"
-        if self._model_meta["trained_through"] > as_of:
-            return None, "MODEL_UNAVAILABLE"
+    def _model_for(self, as_of: str):
+        """Serving model, or - if it was trained on data after as_of - the newest previously promoted
+        model whose training cutoff is before as_of (leakage-safe fallback)."""
+        if self._model is not None and self._model_meta["trained_through"] < as_of:
+            return self._model, self._model_meta
+        reg = self.registry.read()
+        promoted = {h["candidate"] for h in reg["history"] if h.get("decision") == "PROMOTED"}
+        ok = [m for v, m in reg["models"].items() if v in promoted and m["trained_through"] < as_of]
+        if not ok:
+            return None, None
+        best = max(ok, key=lambda m: m["trained_through"])
+        return self.registry.load(best["version"])
+
+    def tool_predict(self, hist: pd.DataFrame, as_of: str) -> tuple[float | None, str, dict | None]:
+        model, meta = self._model_for(as_of)
+        if model is None:
+            return None, "MODEL_UNAVAILABLE", None
         if len(hist) < policy.MIN_VALID_HISTORY:
-            return None, "INSUFFICIENT_DATA"
+            return None, "INSUFFICIENT_DATA", meta
         X = latest_features(hist)
         if X is None:
-            return None, "INSUFFICIENT_DATA"
-        p = float(self._model.predict_proba(X[FEATURES])[:, 1][0])
+            return None, "INSUFFICIENT_DATA", meta
+        p = float(model.predict_proba(X[FEATURES])[:, 1][0])
         if not np.isfinite(p) or not 0.0 <= p <= 1.0:
-            return None, "MODEL_UNAVAILABLE"
-        return round(p, 6), "OK"
+            return None, "MODEL_UNAVAILABLE", meta
+        return round(p, 6), "OK", meta
 
     def tool_submit(self, ev: dict, deadline: datetime | None) -> None:
         payload = ev["payload"]
@@ -319,9 +331,9 @@ class Agent:
 
     # ------------------------------------------------------------------ event processing
     def build_payload(self, sess: dict, p: float | None, reason: str, data_sha: str | None,
-                      drift: bool) -> dict:
+                      drift: bool, meta: dict | None = None, use_serving: bool = True) -> dict:
         predicted = p is not None and reason == "OK"
-        meta = self._model_meta
+        meta = meta if meta is not None or not use_serving else self._model_meta
         return {
             "schema_version": "1.0", "roll_no": self.s.roll_no, "session_id": sess["session_id"],
             "event_id": sess["event_id"], "symbol": "NVDA", "as_of": sess["as_of"],
@@ -354,13 +366,17 @@ class Agent:
         hist = self.history[self.history["date"] <= as_of]
 
         drift = self.tool_drift_check(hist, eid)
-        p, reason = (None, "INVALID_DATA") if not as_of_ok else self.tool_predict(hist, as_of)
-        if reason == "INVALID_DATA" and data_sha is None:
-            data_sha = None
-        payload = self.build_payload(sess, p, reason, data_sha, drift["detected"])
+        if as_of_ok:
+            p, reason, used = self.tool_predict(hist, as_of)
+        else:
+            p, reason, used = None, "INVALID_DATA", None
+        payload = self.build_payload(sess, p, reason, data_sha, drift["detected"], meta=used,
+                                     use_serving=reason != "MODEL_UNAVAILABLE")
         if payload["status"] == "PREDICTED":
             self.log_event("PREDICT", "OK", eid, {"probability_up": p, "direction": payload["direction"],
-                                                  "model_version": self.model_version}, central=False)
+                                                  "model_version": payload["model_version"],
+                                                  "fallback_model": payload["model_version"] != self.model_version},
+                           central=False)
             M.LAST_PROB.set(p)
         else:
             M.ABSTENTIONS.labels(reason).inc()
@@ -407,9 +423,10 @@ class Agent:
         hist = self.history
         as_of = hist["date"].iloc[-1]
         drift = self.tool_drift_check(hist, None)
-        p, reason = self.tool_predict(hist, as_of)
+        p, reason, used = self.tool_predict(hist, as_of)
         sess = {"session_id": "offline", "event_id": None, "as_of": as_of, "next_session": None}
-        payload = self.build_payload(sess, p, reason, canonical_sha256(frame_to_bars(hist)), drift["detected"])
+        payload = self.build_payload(sess, p, reason, canonical_sha256(frame_to_bars(hist)), drift["detected"],
+                                     meta=used)
         self.log_event("PREDICT" if p is not None else "ABSTAIN", reason, None,
                        {"probability_up": p, "as_of": as_of, "mode": "offline"}, central=False)
         self.store.state["last_payload"] = payload

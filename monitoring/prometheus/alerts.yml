@@ -1,0 +1,47 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NVDADriftDetected
+        expr: nvda_drift_detected == 1
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVDA drift detected - automatic retraining triggered"
+          description: "Data (PSI+KS) or performance drift detected by the agent. Check agent_events.jsonl for the DRIFT_CHECK / RETRAIN trace."
+
+      - alert: NVDADataValidationFailure
+        expr: increase(nvda_data_validation_failures_total[15m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVDA snapshot failed data validation"
+          description: "{{ $value }} validation failure(s) in the last 15 minutes (malformed bars rejected, not fabricated)."
+
+      - alert: NVDASubmissionFailures
+        expr: increase(nvda_submission_failures_total[15m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "NVDA prediction submission attempts failed"
+          description: "{{ $value }} failed submission attempt(s) in the last 15 minutes."
+
+      - alert: NVDAModelRetrainRejectedOrFailed
+        expr: increase(nvda_model_retrains_total{outcome=~"rejected|failed"}[30m]) > 0
+        for: 0s
+        labels:
+          severity: info
+        annotations:
+          summary: "NVDA retraining candidate {{ $labels.outcome }}"
+          description: "Candidate did not pass the quality gate (or training failed); incumbent model keeps serving."
+
+      - alert: NVDAAppDown
+        expr: up{job="nvda-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NVDA app is not being scraped"
+          description: "Prometheus cannot reach app:8000/metrics."

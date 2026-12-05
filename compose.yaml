@@ -1,0 +1,124 @@
+# docker compose up --build -d     (offline or replay is chosen by DATA_MODE in .env)
+# docker compose --profile mock up --build -d   adds a local mock instructor API (development only)
+name: nvda
+
+x-common-env: &common
+  ROLL_NO: ${ROLL_NO:?set ROLL_NO in .env}
+  DATA_MODE: ${DATA_MODE:-offline}
+  DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
+  MARKET_API_URL: ${MARKET_API_URL:-}
+  MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+  SESSION_ID: ${SESSION_ID:-}
+  POLL_SECONDS: ${POLL_SECONDS:-5}
+  BARS_LIMIT: ${BARS_LIMIT:-750}
+  EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
+  MODEL_DIR: /models
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  MLFLOW_HTTP_REQUEST_MAX_RETRIES: "2"
+  MLFLOW_HTTP_REQUEST_TIMEOUT: "10"
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-local}
+    image: ghcr.io/abdullah8168/nvda-21i-0708:local
+    environment: *common
+    ports:
+      - "8000:8000"
+    volumes:
+      - evidence:/evidence
+      - models:/models
+    depends_on:
+      - mlflow
+    restart: unless-stopped
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+      --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5050,127.0.0.1,127.0.0.1:5050,localhost:5000,127.0.0.1:5000
+    ports:
+      - "${MLFLOW_HOST_PORT:-5050}:5000"
+    volumes:
+      - mlflow:/mlflow
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - app
+      - alertmanager
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    # the webhook is never stored in a committed file: it is written to a tmp file read via api_url_file
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        printf '%s' "$$SLACK_WEBHOOK_URL" > /tmp/slack_webhook
+        exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager:/alertmanager
+    ports:
+      - "9093:9093"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/nvda.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  mock:
+    profiles: ["mock"]
+    image: ghcr.io/abdullah8168/nvda-21i-0708:local
+    command: ["uvicorn", "nvda.mock_server:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      MOCK_CSV: /data/nvda.csv
+      MOCK_WARMUP_ROWS: ${MOCK_WARMUP_ROWS:-1100}
+      MOCK_EVENTS: ${MOCK_EVENTS:-20}
+      MOCK_AUTO_SECONDS: ${MOCK_AUTO_SECONDS:-20}
+      MOCK_WINDOW: ${MOCK_WINDOW:-15}
+      MOCK_MALFORMED: ${MOCK_MALFORMED:-3}
+      MOCK_SHIFT_FROM: ${MOCK_SHIFT_FROM:-6}
+      MOCK_TOKEN: ${MARKET_API_TOKEN:-dev-token}
+      MOCK_SESSION: ${SESSION_ID:-mock-01}
+    ports:
+      - "8001:8001"
+
+volumes:
+  evidence:
+  models:
+  mlflow:
+  prometheus:
+  alertmanager:
+  grafana:

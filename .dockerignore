@@ -1,0 +1,12 @@
+.git
+.venv
+runtime
+mlruns
+mlflow.db
+evidence
+**/__pycache__
+.pytest_cache
+.env
+*.secret
+.vscode
+.idea
