@@ -3,6 +3,10 @@
 **Roll no:** 21i-0708 · **Repository:** https://github.com/Abdullah8168/nvda-21i-0708 ·
 **Image:** `ghcr.io/abdullah8168/nvda-21i-0708`
 
+> **Live on AWS:** control panel **http://13.61.137.67:8000/** · API docs http://13.61.137.67:8000/docs ·
+> Grafana http://13.61.137.67:3000/d/nvda-ops (details and logins: [section 17](#17-cloud-deployment-aws)).
+> Use **Connect to market API** in the control panel to point the deployment at your own market API.
+
 Every trading day this service estimates the probability that NVIDIA (NVDA) closes **higher on the next trading
 session** than today. In replay mode it runs completely on its own: it polls the instructor's market API, checks the
 data, checks for drift, predicts (or explicitly abstains), submits exactly one decision per event, keeps
