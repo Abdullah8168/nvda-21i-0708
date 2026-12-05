@@ -1,0 +1,22 @@
+# secrets
+.env
+*.secret
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# runtime state (persisted in Docker volumes, exported to evidence/ when needed)
+mlruns/
+mlflow.db
+runtime/
+/data/raw/
+
+# os/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
